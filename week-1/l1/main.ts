@@ -192,7 +192,12 @@ function printReport(filter: ReportFilter, orders: Order[]): void {
   );
 }
 
-const filter = parseFilter(process.argv.slice(2));
-const orders = await loadOrders("data/orders.json");
-const filtered = filterOrders(orders, filter);
-printReport(filter, filtered);
+try {
+  const filter = parseFilter(process.argv.slice(2));
+  const orders = await loadOrders("data/orders.json");
+  const filtered = filterOrders(orders, filter);
+  printReport(filter, filtered);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+}
