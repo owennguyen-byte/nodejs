@@ -146,12 +146,53 @@ function revenueByDay(orders: Order[]): Record<string, DailyRevenue> {
   return summary;
 }
 
+function formatVnd(amount: number): string {
+  return amount.toLocaleString("vi-VN");
+}
+
+function printReport(filter: ReportFilter, orders: Order[]): void {
+  const byStatus = summarizeByStatus(orders);
+  const byDay = revenueByDay(orders);
+
+  console.log("=== ORDER REPORT ===");
+  console.log(
+    `Filter: status=${filter.status ?? "ALL"}, from=${filter.from ?? "ALL"}, to=${filter.to ?? "ALL"}`,
+  );
+  console.log(`Matched orders: ${orders.length}`);
+
+  console.log("\n--- By status ---");
+  console.table(
+    Object.fromEntries(
+      Object.entries(byStatus).map(([status, s]) => [
+        status,
+        { orders: s.orders, total: formatVnd(s.total) },
+      ]),
+    ),
+  );
+
+  console.log("\n--- Revenue by day (PAID + FULFILLED) ---");
+  const days = Object.entries(byDay).sort(([a], [b]) => a.localeCompare(b));
+  if (days.length === 0) {
+    console.log("No revenue in this range");
+  } else {
+    console.table(
+      Object.fromEntries(
+        days.map(([day, d]) => [
+          day,
+          { orders: d.orders, revenue: formatVnd(d.revenue) },
+        ]),
+      ),
+    );
+  }
+
+  const totalRevenue = days.reduce((sum, [, d]) => sum + d.revenue, 0);
+  const revenueOrders = days.reduce((sum, [, d]) => sum + d.orders, 0);
+  console.log(
+    `\nTotal revenue: ${formatVnd(totalRevenue)} VND (${revenueOrders} orders)`,
+  );
+}
+
 const filter = parseFilter(process.argv.slice(2));
 const orders = await loadOrders("data/orders.json");
 const filtered = filterOrders(orders, filter);
-// console.log(filtered);
-// console.log(`Matched orders: ${filtered.length}`);
-// console.log(orders);
-// console.log(`Total orders: ${orders.length}`);
-console.log(summarizeByStatus(filtered));
-console.log(revenueByDay(filtered));
+printReport(filter, filtered);
