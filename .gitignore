@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.env
+week-1/report.cjs
+week-1/report.test.cjs
