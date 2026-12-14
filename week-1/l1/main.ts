@@ -97,8 +97,21 @@ function parseFilter(argv: string[]): ReportFilter {
     to: values.to,
   };
 }
+function filterOrders(orders: Order[], filter: ReportFilter): Order[] {
+  return orders.filter((order) => {
+    const orderDate = order.createdAt.slice(0, 10);
+    return (
+      (!filter.status || order.status === filter.status) &&
+      (!filter.from || orderDate >= filter.from) &&
+      (!filter.to || orderDate <= filter.to)
+    );
+  });
+}
+
 const filter = parseFilter(process.argv.slice(2));
-console.log(filter);
 const orders = await loadOrders("data/orders.json");
+const filtered = filterOrders(orders, filter);
+// console.log(filtered);
+console.log(`Matched orders: ${filtered.length}`);
 // console.log(orders);
 console.log(`Total orders: ${orders.length}`);
