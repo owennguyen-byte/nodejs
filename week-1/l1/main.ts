@@ -10,6 +10,16 @@ const ORDER_STATUSES = [
   "CANCELLED",
 ] as const;
 
+interface StatusSummary {
+  orders: number;
+  total: number;
+}
+
+interface DailyRevenue {
+  orders: number;
+  revenue: number;
+}
+
 type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 interface ReportFilter {
@@ -108,10 +118,40 @@ function filterOrders(orders: Order[], filter: ReportFilter): Order[] {
   });
 }
 
+function summarizeByStatus(orders: Order[]): Record<string, StatusSummary> {
+  const summary: Record<string, StatusSummary> = {};
+
+  for (const order of orders) {
+    const current = summary[order.status] ?? { orders: 0, total: 0 };
+    summary[order.status] = {
+      orders: current.orders + 1,
+      total: current.total + order.total,
+    };
+  }
+
+  return summary;
+}
+
+function revenueByDay(orders: Order[]): Record<string, DailyRevenue> {
+  const summary: Record<string, DailyRevenue> = {};
+  for (const order of orders) {
+    if (order.status !== "PAID" && order.status !== "FULFILLED") continue;
+    const day = order.createdAt.slice(0, 10);
+    const current = summary[day] ?? { orders: 0, revenue: 0 };
+    summary[day] = {
+      orders: current.orders + 1,
+      revenue: current.revenue + order.total,
+    };
+  }
+  return summary;
+}
+
 const filter = parseFilter(process.argv.slice(2));
 const orders = await loadOrders("data/orders.json");
 const filtered = filterOrders(orders, filter);
 // console.log(filtered);
-console.log(`Matched orders: ${filtered.length}`);
+// console.log(`Matched orders: ${filtered.length}`);
 // console.log(orders);
-console.log(`Total orders: ${orders.length}`);
+// console.log(`Total orders: ${orders.length}`);
+console.log(summarizeByStatus(filtered));
+console.log(revenueByDay(filtered));
