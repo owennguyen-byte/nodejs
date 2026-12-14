@@ -1,11 +1,22 @@
 // L1: Đọc orders.json, lọc theo tham số CLI, tính và in báo cáo.
 import { readFile } from "node:fs/promises";
-type OrderStatus =
-  | "DRAFT"
-  | "PENDING_PAYMENT"
-  | "PAID"
-  | "FULFILLED"
-  | "CANCELLED";
+import { parseArgs } from "node:util";
+
+const ORDER_STATUSES = [
+  "DRAFT",
+  "PENDING_PAYMENT",
+  "PAID",
+  "FULFILLED",
+  "CANCELLED",
+] as const;
+
+type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+interface ReportFilter {
+  status?: OrderStatus;
+  from?: string;
+  to?: string;
+}
 
 interface Order {
   id: number;
@@ -44,6 +55,50 @@ async function loadOrders(path: string): Promise<Order[]> {
   return data as Order[];
 }
 
+function isOrderStatus(value: string): value is OrderStatus {
+  return (ORDER_STATUSES as readonly string[]).includes(value);
+}
+
+function parseFilter(argv: string[]): ReportFilter {
+  const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+  const { values } = parseArgs({
+    args: argv,
+    options: {
+      status: { type: "string" },
+      from: { type: "string" },
+      to: { type: "string" },
+    },
+  });
+
+  if (
+    values.from !== undefined &&
+    values.to !== undefined &&
+    values.from > values.to
+  ) {
+    throw new Error(
+      `from (${values.from}) must be before or equal to (${values.to})`,
+    );
+  }
+  if (values.from !== undefined && !DATE_PATTERN.test(values.from)) {
+    throw new Error(`invalid from ${values.from}, from must be yyyy-mm-dd`);
+  }
+  if (values.to !== undefined && !DATE_PATTERN.test(values.to)) {
+    throw new Error(`invalid to ${values.to}, to must be yyyy-mm-dd`);
+  }
+
+  if (values.status !== undefined && !isOrderStatus(values.status)) {
+    throw new Error(
+      `Invalid status "${values.status}". Expected one of: ${ORDER_STATUSES.join(", ")}`,
+    );
+  }
+  return {
+    status: values.status,
+    from: values.from,
+    to: values.to,
+  };
+}
+const filter = parseFilter(process.argv.slice(2));
+console.log(filter);
 const orders = await loadOrders("data/orders.json");
-console.log(orders);
+// console.log(orders);
 console.log(`Total orders: ${orders.length}`);
